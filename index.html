@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Chúc Mừng Năm Mới 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+    background: radial-gradient(circle at bottom, #020111 0%, #000000 75%);
+    font-family: 'Segoe UI', sans-serif;
+}
+canvas { position: fixed; top: 0; left: 0; }
+
+#startScreen {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    cursor: pointer;
+    z-index: 20;
+    text-shadow: 0 0 30px gold;
+}
+#countdown, #finalText {
+    position: absolute;
+    width: 100%;
+    top: 40%;
+    text-align: center;
+    font-weight: bold;
+    z-index: 10;
+}
+#countdown {
+    font-size: 120px;
+    color: white;
+    text-shadow: 0 0 30px gold;
+    display: none;
+}
+#finalText {
+    display: none;
+    font-size: 70px;
+    color: gold;
+    text-shadow: 0 0 80px red;
+}
+</style>
+</head>
+<body>
+
+<div id="startScreen">✨ CHẠM ĐỂ BẮT ĐẦU 🎆</div>
+<div id="countdown">3</div>
+<div id="finalText">✨ Chúc Mừng Năm Mới 2026 ✨</div>
+<canvas id="canvas"></canvas>
+
+<!-- CÁC HIỆU ỨNG ÂM THANH -->
+<audio id="sndLaunchWhistle" playsinline preload="auto"
+src="https://freesound.org/data/previews/88/88532_634166-LqGn7gE8.wav"></audio> <!-- Whistle rocket from freesound --> :contentReference[oaicite:2]{index=2}
+
+<audio id="sndBoom" playsinline preload="auto"
+src="https://assets.mixkit.co/sfx/preview/mixkit-explosion-with-echo-1683.mp3"></audio>
+
+<audio id="sndCount" playsinline preload="auto"
+src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-countdown-851.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+resize(); window.onresize = resize;
+
+/* ===== AUDIO ===== */
+const sndLaunchWhistle = document.getElementById("sndLaunchWhistle");
+const sndBoom   = document.getElementById("sndBoom");
+const sndCount  = document.getElementById("sndCount");
+
+let audioUnlocked = false;
+function unlockAudioIOS(){
+    if(audioUnlocked) return;
+    [sndLaunchWhistle, sndBoom, sndCount].forEach(s=>{
+        s.volume=0;
+        s.play().then(()=>{ s.pause(); s.currentTime=0; s.volume=1; }).catch(()=>{});
+    });
+    audioUnlocked = true;
+}
+
+function playLaunch(){
+    const s = sndLaunchWhistle.cloneNode();
+    s.volume = 0.75;
+    s.play().catch(()=>{});
+}
+
+function playBoom(){
+    const s = sndBoom.cloneNode();
+    s.volume = 1;
+    s.play().catch(()=>{});
+}
+
+function playCount(){
+    const s = sndCount.cloneNode();
+    s.volume = 0.8;
+    s.play().catch(()=>{});
+}
+
+/* ===== FIREWORK EFFECT ===== */
+let rockets=[], particles=[], sparks=[], running=false;
+
+class Rocket{
+    constructor(){
+        this.x = canvas.width/2;
+        this.y = canvas.height;
+        this.vx = (Math.random()-0.5)*1.2;
+        this.vy = -8.5;
+        this.targetY = canvas.height/3;
+        playLaunch(); // 🔥 âm thanh rít rocket
+    }
+    update(){
+        this.vy += 0.04;
+        this.x += this.vx;
+        this.y += this.vy;
+        ctx.fillStyle="rgba(255,180,80,0.9)";
+        ctx.fillRect(this.x,this.y,3,14);
+        if(this.y<=this.targetY){
+            explode(this.x,this.y);
+            playBoom(); // 🔥 âm thanh nổ
+            return false;
+        }
+        return true;
+    }
+}
+
+class Particle{
+    constructor(x,y,a,s,c){
+        this.x=x; this.y=y;
+        this.vx=Math.cos(a)*s;
+        this.vy=Math.sin(a)*s;
+        this.life=160;
+        this.color=c;
+    }
+    update(){
+        this.x+=this.vx; this.y+=this.vy; this.vy+=0.04; this.life--;
+    }
+    draw(){
+        ctx.fillStyle=this.color;
+        ctx.fillRect(this.x,this.y,2.2,2.2);
+    }
+}
+
+class Spark{
+    constructor(x,y){
+        const a=Math.random()*Math.PI*2;
+        const s=Math.random()*4+4;
+        this.x=x; this.y=y;
+        this.vx=Math.cos(a)*s;
+        this.vy=Math.sin(a)*s;
+        this.life=100; this.alpha=1;
+        this.size=Math.random()*1.5+0.5;
+    }
+    update(){
+        this.x+=this.vx; this.y+=this.vy; this.vy+=0.03;
+        this.life--; this.alpha-=0.01; this.flicker=Math.random()*0.6+0.4;
+    }
+    draw(){
+        ctx.fillStyle=`rgba(255,220,150,${this.alpha*this.flicker})`;
+        ctx.fillRect(this.x,this.y,this.size,this.size);
+    }
+}
+
+function explode(x,y){
+    const hue=Math.random()*360;
+    for(let i=0;i<360;i+=4)
+        particles.push(new Particle(x,y,i*Math.PI/180,Math.random()*8+6,`hsl(${hue},100%,60%)`));
+    for(let i=0;i<360;i+=6)
+        particles.push(new Particle(x,y,i*Math.PI/180,Math.random()*4+3,`hsl(${(hue+120)%360},100%,65%)`));
+    for(let i=0;i<200;i++) sparks.push(new Spark(x,y));
+}
+
+function explodeFinalText(){
+    ctx.font="bold 100px Arial";
+    ctx.textAlign="center";
+    ctx.fillStyle="white";
+    ctx.fillText("Chúc Mừng Năm Mới 2026",canvas.width/2,canvas.height/2);
+    const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(let y=0; y<canvas.height; y+=6)
+        for(let x=0; x<canvas.width; x+=6){
+            const i=(y*canvas.width+x)*4;
+            if(img.data[i+3]>150)
+                particles.push(new Particle(x,y,Math.random()*Math.PI*2,Math.random()*5+2,"gold"));
+        }
+}
+
+function animate(){
+    if(!running) return;
+    ctx.fillStyle="rgba(0,0,0,0.25)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    rockets=rockets.filter(r=>r.update());
+    particles.forEach(p=>{p.update();p.draw();});
+    particles=particles.filter(p=>p.life>0);
+    sparks.forEach(s=>{s.update();s.draw();});
+    sparks=sparks.filter(s=>s.life>0);
+    requestAnimationFrame(animate);
+}
+
+/* ===== FLOW ===== */
+const startScreen=document.getElementById("startScreen");
+const countdown=document.getElementById("countdown");
+const finalText=document.getElementById("finalText");
+
+startScreen.onclick=()=>{
+    unlockAudioIOS();
+    startScreen.style.display="none";
+    countdown.style.display="block";
+    let c=3;
+    countdown.innerText=c;
+    const t=setInterval(()=>{
+        playCount();
+        c--;
+        if(c>0) countdown.innerText=c;
+        else{ clearInterval(t); countdown.style.display="none"; startShow(); }
+    },1000);
+};
+
+function startShow(){
+    running=true; animate();
+    const loop=setInterval(()=>rockets.push(new Rocket()),2000);
+    setTimeout(()=>{ clearInterval(loop); finalShow(); },22000);
+}
+
+function finalShow(){
+    finalText.style.display="block";
+    explodeFinalText();
+    playBoom();
+    setTimeout(()=>{ running=false; ctx.clearRect(0,0,canvas.width,canvas.height); },5000);
+}
+</script>
+</body>
+</html>
